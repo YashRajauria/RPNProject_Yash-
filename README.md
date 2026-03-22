@@ -4,7 +4,7 @@
 
 This project implements an end-to-end motion planning pipeline for a quadrotor navigating through cluttered environments. The system integrates classical path planning, convex safe corridor generation, and trajectory optimization to produce smooth, dynamically feasible trajectories.
 
-The pipeline ensures collision-free navigation while maintaining trajectory smoothness using minimum-snap optimization.
+The entire pipeline is validated using the **PyBullet physics simulator**, enabling realistic quadrotor motion and control-based trajectory tracking.
 
 ---
 
@@ -31,10 +31,11 @@ The pipeline ensures collision-free navigation while maintaining trajectory smoo
    * Minimizes higher-order derivatives (snap)
    * Ensures dynamic feasibility
 
-5. **Quadrotor Simulation**
+5. **Quadrotor Simulation (PyBullet)**
 
+   * Simulates quadrotor dynamics in a physics-based environment
    * Tracks the optimized trajectory using a PD controller
-   * Simulated in PyBullet
+   * Provides real-time visualization and validation
 
 ---
 
@@ -43,7 +44,8 @@ The pipeline ensures collision-free navigation while maintaining trajectory smoo
 * Collision-free path planning in cluttered environments
 * Safe corridor-based trajectory constraints
 * Smooth trajectory generation using minimum-snap optimization
-* Real-time quadrotor simulation
+* **Physics-based simulation using PyBullet**
+* Real-time quadrotor trajectory tracking
 * Visualization-ready pipeline (GIF support included)
 
 ---
@@ -55,7 +57,7 @@ The pipeline ensures collision-free navigation while maintaining trajectory smoo
 * Smooth and continuous trajectory generation
 * Successful navigation through narrow passages and dense obstacles
 * Stable quadrotor tracking performance
-* Visual validation through simulation
+* Visual validation through PyBullet simulation
 
 ### Quantitative Results
 
@@ -82,22 +84,24 @@ git clone git@github.com:YashRajauria/RPNProject_Yash-.git
 cd RPNProject_Yash-
 ```
 
-### Create virtual environment
+### 2. Create virtual environment
 
 ```bash
 python3 -m venv venv
 source venv/bin/activate
 ```
 
-### Install dependencies
+### 3. Install dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
+> **Note:** Ensure that `pybullet` is installed via requirements.txt for simulation support.
+
 ---
 
-##Usage
+## Usage
 
 Run the main simulation:
 
@@ -131,14 +135,14 @@ RPN_Project/
 ---
 
 ## References
+* Polynomial Trajectory Planning for Aggressive Quadrotor Flight in Dense Indoor Environments
+  by Charles Richter, Adam Bry, Nicholas Roy (MIT)
+* Planning Dynamically Feasible Trajectories Using Safe Flight Corridors (Liu et al., 2017)
 
-* Minimum Snap Trajectory Generation — Mellinger & Kumar
-* Safe Flight Corridors for Quadrotors
-* A* Path Planning — LaValle
 
 ---
 
-## Future Work
+## 🚀 Future Work
 
 * Extend to full 3D trajectory planning
 * Incorporate dynamic obstacles
@@ -147,9 +151,10 @@ RPN_Project/
 
 ---
 
-## Author
+## 👤 Author
 
 **Yash Rajauria**
-MS By Research in ECE, RRC Lab , 2025702011
+MS by Research in ECE, RRC Lab
+Roll No: 2025702011
 
 ---
