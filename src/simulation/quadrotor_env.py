@@ -9,6 +9,8 @@ class QuadrotorEnv:
 
         if gui:
             p.connect(p.GUI)
+            p.configureDebugVisualizer(p.COV_ENABLE_GUI, 0)
+            p.configureDebugVisualizer(p.COV_ENABLE_SHADOWS, 0)
         else:
             p.connect(p.DIRECT)
         
@@ -19,39 +21,40 @@ class QuadrotorEnv:
         self._create_drone()
 
     def _setup_world(self):
-        self.plane = p.loadURDF("plane.urdf")
+        #self.plane = p.loadURDF("plane.urdf")
 
+        #Load the lab mesh optimized 
+        try:
+            visual_id = p.createVisualShape(
+                shapeType=p.GEOM_MESH,
+                fileName="map/mech_lab_mesh.obj",
+                meshScale=[1, 1, 1],
+                rgbaColor=[0.9, 0.9, 0.9, 1]
+            )
+            self.lab_mesh = p.createMultiBody(baseMass=0, baseVisualShapeIndex=visual_id)
+        except Exception as e:
+            print(f"[WARNING] Could not load mesh: {e}")
+        
         if self.gui:
             p.resetDebugVisualizerCamera(
-                cameraDistance=6,
+                cameraDistance=12.0,
                 cameraYaw=45,
                 cameraPitch=-30,
-                cameraTargetPosition=[0, 0, 0]
+                cameraTargetPosition=[5, 5, 1]
             )
 
     def _create_drone(self):
-        mass = 1.0 # Quadrator drone 
-        body = p.createVisualShape(p.GEOM_SPHERE, radius=0.1)
+        base_shape = p.createVisualShape(p.GEOM_SPHERE, radius=0.1, rgbaColor=[0, 0, 1, 1])
+        base_collision = p.createCollisionShape(p.GEOM_SPHERE, radius=0.1)
+
         self.drone = p.createMultiBody(
-            baseMass = mass,
-            baseCollisionShapeIndex=body,
-            basePosition=[0, 0, 1]
+            baseMass = 1.0,
+            baseCollisionShapeIndex=base_collision,
+            baseVisualShapeIndex = base_shape,
+            basePosition=[0, 0, 1.5]
         )
 
-        arm1 = p.createVisualShape(p.GEOM_BOX, halfExtents=[0.3, 0.02, 0.02])
-        arm2 = p.createVisualShape(p.GEOM_BOX, halfExtents=[0.02, 0.3, 0.02])
-
-        p.createMultiBody(baseMass=0, baseVisualShapeIndex=arm1, basePosition=[0, 0, 1])
-        p.createMultiBody(baseMass=0, baseVisualShapeIndex=arm2, basePosition=[0, 0, 1])
-
-        for dx, dy in [(0.3,0), (-0.3,0), (0,0.3), (0,-0.3)]:
-            rotor = p.createVisualShape(p.GEOM_CYLINDER, radius=0.05, length=0.01)
-            p.createMultiBody(
-                baseMass=0,
-                baseVisualShapeIndex=rotor,
-                basePosition=[dx, dy, 1]
-            )
-
+        arm_shape = p.createVisualShape(p.GEOM_BOX, halfExtents=[0.3, 0.02, 0.01], rgbaColor=[0.2, 0.2, 0.2, 1])
 
     def get_state(self):
         pos, orn = p.getBasePositionAndOrientation(self.drone)
@@ -76,17 +79,8 @@ class QuadrotorEnv:
         time.sleep(dt)
 
     def reset(self):
-        p.resetBasePositionAndOrientation(
-            self.drone,
-            [0, 0, 1],
-            [0, 0, 0, 1]
-        )
-        
-        p.resetBaseVelocity(
-            self.drone,
-            [0, 0, 0],
-            [0, 0, 0]
-        )
+        p.resetBasePositionAndOrientation(self.drone, [0, 0, 1.5], [0, 0, 0, 1])
+        p.resetBaseVelocity(self.drone, [0, 0, 0], [0, 0, 0])
 
     def close(self):
         p.disconnect()

@@ -1,123 +1,80 @@
 import numpy as np 
+import pybullet as pb 
 
-def generate_corridor(grid_map, path, inflation=0.6, safety_margin=1):
+def generate_corridor_3d(map_obj, path, inflation=0.6, safety_margin=0.2):
 
     corridors = []
 
-    width = grid_map.width
-    height = grid_map.height
-
+    #Get bounds from the PCD to prevent infinite expansion 
+    min_bound, max_bound = map_obj.get_bounds()
 
     # SAFETY CHECK
-    def is_safe(x, y):
-        for dx in range(-safety_margin, safety_margin + 1):
-            for dy in range(-safety_margin, safety_margin + 1):
-                if not grid_map.is_free(x + dx, y + dy):
-                    return False
-        return True
-
-
-    # SEGMENT-BASED CORRIDORS
+    def is_safe_3d(x, y, z):
+        return map_obj.is_free(x, y, z)
+    
+    #Segment-based 3D corridors 
     for i in range(len(path) - 1):
+        p1 = np.array(path[i])
+        p2 = np.array(path[i+1])
 
-        x1, y1 = path[i]
-        x2, y2 = path[i + 1]
+        xmin, ymin, zmin = np.minimum(p1, p2)
+        xmax, ymax, zmax = np.maximum(p1,p2)
 
+        #3D Expansion (Iterative greedy expansion)
+        step = 0.2
+        expanding = True 
 
-        x1_i, y1_i = int(round(x1)), int(round(y1))
-        x2_i, y2_i = int(round(x2)), int(round(y2))
+        while expanding:
+            expanding = False 
 
-        xmin = min(x1_i, x2_i)
-        xmax = max(x1_i, x2_i)
-        ymin = min(y1_i, y2_i)
-        ymax = max(y1_i, y2_i)
+            # Expand X
+            if xmin - step >= min_bound[0] and is_safe_3d(xmin - step, (ymin+ymax)/2, (zmin+zmax)/2):
+                xmin -= step 
+                expanding = True 
+            if xmax + step <= max_bound[0] and is_safe_3d(xmax+step, (ymin+ymax)/2, (zmin+zmax)/2):
+                xmax += step 
+                expanding = True 
+        
 
+            # Expand Y 
+            if ymin - step >= min_bound[1] and is_safe_3d((xmin+xmax)/2, ymin - step, (zmin+zmax)/2):
+                ymin -= step
+                expanding = True 
+            if ymax + step <= max_bound[1] and is_safe_3d((xmin+xmax)/2, ymax + step, (zmin+zmax)/2):
+                ymax += step 
+                expanding = True
+        
+            # Expand Z 
+            if zmin - step >= min_bound[2] and is_safe_3d((xmin+xmax)/2, (ymin+ymax)/2, zmin - step):
+                zmin -= step 
+                expanding = True 
+            if zmax + step <= max_bound[2] and is_safe_3d((xmin+xmax)/2, (ymin+ymax)/2, zmax + step):
+                zmax += step 
+                expanding = True 
+        
+        corridors.append((xmin,xmax, ymin, ymax, zmin, zmax))
 
-
-        # EXPANSION
-
-        # LEFT
-        while xmin - 1 >= 0 and all(
-            is_safe(xmin - 1, yy) for yy in range(ymin, ymax + 1)
-        ):
-            xmin -= 1
-
-        # RIGHT
-        while xmax + 1 < width and all(
-            is_safe(xmax + 1, yy) for yy in range(ymin, ymax + 1)
-        ):
-            xmax += 1
-
-        # DOWN
-        while ymin - 1 >= 0 and all(
-            is_safe(xx, ymin - 1) for xx in range(xmin, xmax + 1)
-        ):
-            ymin -= 1
-
-        # UP
-        while ymax + 1 < height and all(
-            is_safe(xx, ymax + 1) for xx in range(xmin, xmax + 1)
-        ):
-            ymax += 1
-
-        # add small soft margin
-        margin = 0.3
-        xmin -= margin
-        xmax += margin
-        ymin -= margin
-        ymax += margin
-
-
-        # ENSURE MIN SIZE
-        min_size = 2.0
-
-        if xmax - xmin < min_size:
-            center = (xmin + xmax) / 2
-            xmin = center - min_size / 2
-            xmax = center + min_size / 2
-
-        if ymax - ymin < min_size:
-            center = (ymin + ymax) / 2
-            ymin = center - min_size / 2
-            ymax = center + min_size / 2
-
-        corridors.append((xmin, xmax, ymin, ymax))
-
-    print(f"[DEBUG] Generated corridors: {len(corridors)}")
-
-    #Convert to Ellipses 
-    ellipses = []
-
-    for i, (xmin, xmax, ymin, ymax) in enumerate(corridors):
+    #Convert to 3D Ellipsoids 
+    ellipsoids = []
+    for i, (xmin, xmax, ymin, ymax, zmin, zmax) in enumerate(corridors):
         #center 
-        cx = (xmin + xmax) / 2
-        cy = (ymin + ymax) / 2
-        center = np.array([cx, cy], dtype=float)
-
+        center = np.array([(xmin + xmax)/2, (ymin + ymax)/2, (zmin+zmax)/2])
         #radii
-        a = (xmax - xmin) / 2 + inflation * 0.5
-        b = (ymax - ymin) / 2 + inflation * 0.5
+        a = (xmax - xmin) / 2 + inflation
+        b = (ymax - ymin) / 2 + inflation
+        c = (zmax - zmin) / 2 + inflation
 
-        #avoid degenerate ellipses 
-        a = max(a, 1.0)
-        b = max(b, 1.0)
+        # 3x3 Ellipsoid Matrix Q
+        Q = np.diag([1.0/(a**2), 1.0/(b**2), 1.0/(c**2)])
 
-        #Ellipse matrix Q
-        Q = np.array([
-            [1.0 / (a *a), 0.0],
-            [0.0, 1.0 / (b *b)]
-        ], dtype=float)
-
-        p = np.array(path[i], dtype=float)
-        val = (p-center).T @ Q @ (p - center)
-
+        #Ensure the path point is strictly inside (Numerical Slack)
+        p = np.array(path[i])
+        val = (p - center).T @ Q @ (p - center)
         if val > 1.0:
-            #Relax ellipse slightly
-            scale = np.sqrt(val) * 1.2
-            Q = Q / (scale **2)
+            scale = np.sqrt(val)*1.1
+            Q = Q / (scale**2)
+            a, b, c = a * scale, b * scale, c * scale 
 
-        ellipses.append((center, Q))
+        ellipsoids.append({'center': center, 'Q': Q, 'radii': (a, b, c)})
 
-    print(f"[DEBUG] Converted to ellipsoidal corridors")
-
-    return ellipses
+    return ellipsoids

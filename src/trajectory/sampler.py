@@ -1,7 +1,7 @@
 import numpy as np
 
 
-def trajectory_sample(px, py, times, t):
+def trajectory_sample(px, py, pz, times, t):
     n_seg = px.shape[0]
 
 
@@ -9,15 +9,15 @@ def trajectory_sample(px, py, times, t):
     if t <= times[0]:
         i = 0
         tau = 0.0
-
     elif t >= times[-1]:
         i = n_seg - 1
         tau = 1.0
-
     else:
         # find segment
-        for i in range(n_seg):
-            if times[i] <= t <= times[i+1]:
+        i = 0 
+        for idx in range(n_seg):
+            if times[idx] <= t <= times[idx+1]:
+                i = idx 
                 break
 
         T = times[i+1] - times[i]
@@ -31,5 +31,6 @@ def trajectory_sample(px, py, times, t):
 
     x = px[i] @ basis
     y = py[i] @ basis
+    z = pz[i] @ basis 
 
-    return x, y
+    return x, y, z 
