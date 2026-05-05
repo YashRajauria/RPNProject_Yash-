@@ -1,0 +1,14 @@
+# Environments
+venv/
+
+# Python cache
+**/__pycache__/
+*.pyc
+
+# Data & Large Files (Robotics/Mapping)
+*.pcd
+*.npy
+*.obj
+
+# Local IDE settings
+.vscode/
